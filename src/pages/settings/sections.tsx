@@ -560,10 +560,12 @@ export function EnabledSchemesSection({
   allSchemes,
   enabled,
   onToggle,
+  onResetAll,
 }: {
   allSchemes: SchemeInfo[] | null;
   enabled: string[];
   onToggle: (schemaId: string, value: boolean) => void;
+  onResetAll: () => void;
 }) {
   const total = allSchemes?.length ?? 0;
   // 空表示「不限制」，等价于全部启用
@@ -579,7 +581,22 @@ export function EnabledSchemesSection({
           留空表示全部显示。
         </>
       }
-      aside={<Badge tone="accent">{enabled.length === 0 ? "全部显示" : `已启用 ${enabled.length}`}</Badge>}
+      aside={
+        <div className="stg-enabled-aside">
+          <Badge tone="accent">
+            {enabled.length === 0 ? "全部显示" : `已启用 ${enabled.length}`}
+          </Badge>
+          <button
+            type="button"
+            className="ui-btn ui-btn--sm"
+            onClick={onResetAll}
+            disabled={enabled.length === 0}
+            title="清空限制，恢复为显示全部方案"
+          >
+            全部显示
+          </button>
+        </div>
+      }
     >
       {allSchemes === null ? (
         <p className="stg-footnote">正在读取方案列表…</p>
@@ -590,12 +607,16 @@ export function EnabledSchemesSection({
           {allSchemes.map((s) => {
             const checked = enabled.length === 0 || enabled.includes(s.schemaId);
             const isActive = s.schemaId === activeId;
+            // 只剩一个时不允许再取消：空数组的含义是「全部」，
+            // 取消到空会让勾选状态整体反转，用户会以为点错了
+            const isLastOne = checked && enabled.length === 1 && enabled.includes(s.schemaId);
             return (
               <li key={s.schemaId} className="stg-enabled-item">
-                <label>
+                <label title={isLastOne ? "至少保留一个方案；想全部显示请点右上角「全部显示」" : undefined}>
                   <input
                     type="checkbox"
                     checked={checked}
+                    disabled={isLastOne}
                     onChange={(e) => onToggle(s.schemaId, e.target.checked)}
                   />
                   <span className="stg-enabled-name">{s.name}</span>
@@ -611,6 +632,9 @@ export function EnabledSchemesSection({
 
       <p className="stg-footnote">
         当前生效 {effective} / {total} 个方案。当前正在使用的方案始终可见，不会被隐藏。
+        {enabled.length === 1
+          ? "只剩一个方案时不能再取消——全部取消等于「不限制」，勾选状态会整体反转；想恢复请点「全部显示」。"
+          : ""}
       </p>
     </Section>
   );

@@ -254,17 +254,37 @@ export default function Settings() {
     setSaveError(null);
   }, []);
 
-  const toggleSchema = useCallback((schemaId: string, enabled: boolean) => {
-    setDraft((previous) => {
-      if (!previous) return previous;
-      const list = previous.enabledSchemas;
-      return {
-        ...previous,
-        enabledSchemas: enabled
-          ? [...list, schemaId]
-          : list.filter((id) => id !== schemaId),
-      };
-    });
+  /**
+   * 勾选/取消一个方案。
+   *
+   * 关键：设置里**空数组表示「全部」**。若直接对空数组做 filter，
+   * 取消勾选后仍是空数组（还是全部），界面看起来「点了没反应」。
+   * 因此第一次操作时先把「空 = 全部」展开成显式清单。
+   */
+  const toggleSchema = useCallback(
+    (schemaId: string, enabled: boolean) => {
+      setDraft((previous) => {
+        if (!previous) return previous;
+        const allIds = (allSchemes ?? []).map((s) => s.schemaId);
+        const base =
+          previous.enabledSchemas.length === 0 ? allIds : previous.enabledSchemas;
+        const next = enabled
+          ? Array.from(new Set([...base, schemaId]))
+          : base.filter((id) => id !== schemaId);
+        // 至少保留一个：否则又变回「空 = 全部」，勾选状态会反转
+        if (next.length === 0) return previous;
+        return { ...previous, enabledSchemas: next };
+      });
+      setSaveError(null);
+    },
+    [allSchemes],
+  );
+
+  /** 恢复为「全部显示」（空数组） */
+  const resetSchemes = useCallback(() => {
+    setDraft((previous) =>
+      previous ? { ...previous, enabledSchemas: [] } : previous,
+    );
     setSaveError(null);
   }, []);
 
@@ -301,13 +321,18 @@ export default function Settings() {
       adoptSettings(updated);
       setDraft(draftFromSettings(updated));
       setNotice("设置已保存");
+      // 改了「启用的方案」后，本页「方案与受管文件」也要跟着变，
+      // 以及重算完整清单（避免勾选状态与实际不一致）
+      if (patch.enabledSchemas) {
+        await loadSchemes();
+      }
     } catch (error) {
       // 保存失败必须回显：AppError.message + hint + detail（折叠）
       setSaveError(toAppError(error));
     } finally {
       setSaving(false);
     }
-  }, [settings, draft, dirty, saving, adoptSettings]);
+  }, [settings, draft, dirty, saving, adoptSettings, loadSchemes]);
 
   // ───────────────────────── 用户目录 ─────────────────────────
 
@@ -491,6 +516,7 @@ export default function Settings() {
             allSchemes={allSchemes}
             enabled={draft.enabledSchemas}
             onToggle={toggleSchema}
+            onResetAll={resetSchemes}
           />
 
           <SaveDeploySection autoDeploy={draft.autoDeployAfterSave} onToggle={setAutoDeploy} env={env} />

@@ -1468,8 +1468,17 @@ export async function mockInvoke<T>(
 
   switch (cmd) {
     // §3.1 env_list_schemes
-    case "env_list_schemes":
-      return schemes.map((s) => ({ ...s })) as T;
+    case "env_list_schemes": {
+      const includeHidden = Boolean(args.includeHidden);
+      const all = schemes.map((s) => ({ ...s }));
+      if (includeHidden) return all as T;
+      const enabled = mockSettings.enabledSchemas ?? [];
+      if (enabled.length === 0) return all as T;
+      const active = all.find((s) => s.isActive)?.schemaId ?? null;
+      return all.filter(
+        (s) => enabled.includes(s.schemaId) || s.schemaId === active,
+      ) as T;
+    }
 
     // §3.1 env_detect
     case "env_detect":

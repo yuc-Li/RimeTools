@@ -16,42 +16,7 @@ pub fn settings_update(
     patch: serde_json::Value,
     state: State<'_, AppState>,
 ) -> Result<AppSettings, AppError> {
-    let updated = state.update_settings(|s| {
-        // 只覆盖显式给出的字段，未提供的保持原值（部分更新语义）
-        if let Some(v) = patch.get("userDir") {
-            s.user_dir = v.as_str().map(std::path::PathBuf::from);
-        }
-        if let Some(v) = patch.get("autoDeployAfterSave").and_then(|v| v.as_bool()) {
-            s.auto_deploy_after_save = v;
-        }
-        if let Some(v) = patch.get("theme").and_then(|v| v.as_str()) {
-            s.theme = match v {
-                "light" => rime_core::types::Theme::Light,
-                "dark" => rime_core::types::Theme::Dark,
-                _ => rime_core::types::Theme::System,
-            };
-        }
-        if let Some(v) = patch.get("language").and_then(|v| v.as_str()) {
-            s.language = v.to_owned();
-        }
-        if let Some(b) = patch.get("backup") {
-            if let Some(v) = b.get("enabled").and_then(|v| v.as_bool()) {
-                s.backup.enabled = v;
-            }
-            if let Some(v) = b.get("dir") {
-                s.backup.dir = v.as_str().map(std::path::PathBuf::from);
-            }
-            if let Some(v) = b.get("keepCount").and_then(|v| v.as_u64()) {
-                s.backup.keep_count = v as u32;
-            }
-            if let Some(v) = b.get("scheduledEnabled").and_then(|v| v.as_bool()) {
-                s.backup.scheduled_enabled = v;
-            }
-            if let Some(v) = b.get("scheduledIntervalHours").and_then(|v| v.as_u64()) {
-                s.backup.scheduled_interval_hours = v as u32;
-            }
-        }
-    });
+    let updated = state.update_settings(|s| apply_patch(s, &patch));
     Ok(updated)
 }
 
@@ -110,4 +75,116 @@ pub fn settings_open_dir(
 #[tauri::command]
 pub fn settings_reset(state: State<'_, AppState>) -> Result<AppSettings, AppError> {
     Ok(state.update_settings(|s| *s = AppSettings::default()))
+}
+
+/// 把部分更新的 `patch` 应用到设置上。
+///
+/// 只覆盖显式给出的字段：前端只传变动的项，未出现的字段必须保持原值，
+/// 否则一次主题切换就会把备份策略重置成默认值。
+///
+/// 单独抽出来是为了可测试：命令本身依赖 Tauri 的 `State`，没法直接单测。
+pub(crate) fn apply_patch(settings: &mut rime_core::types::AppSettings, patch: &serde_json::Value) {
+    if let Some(v) = patch.get("userDir") {
+        settings.user_dir = v.as_str().map(std::path::PathBuf::from);
+    }
+    if let Some(v) = patch.get("autoDeployAfterSave").and_then(|v| v.as_bool()) {
+        settings.auto_deploy_after_save = v;
+    }
+    if let Some(v) = patch.get("theme").and_then(|v| v.as_str()) {
+        settings.theme = match v {
+            "light" => rime_core::types::Theme::Light,
+            "dark" => rime_core::types::Theme::Dark,
+            _ => rime_core::types::Theme::System,
+        };
+    }
+    if let Some(v) = patch.get("language").and_then(|v| v.as_str()) {
+        settings.language = v.to_owned();
+    }
+    // 「启用的方案」：空数组表示不限制（全部显示）
+    if let Some(v) = patch.get("enabledSchemas") {
+        if let Some(list) = v.as_array() {
+            settings.enabled_schemas = list
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_owned))
+                .collect();
+        }
+    }
+    if let Some(b) = patch.get("backup") {
+        if let Some(v) = b.get("enabled").and_then(|v| v.as_bool()) {
+            settings.backup.enabled = v;
+        }
+        if let Some(v) = b.get("dir") {
+            settings.backup.dir = v.as_str().map(std::path::PathBuf::from);
+        }
+        if let Some(v) = b.get("keepCount").and_then(|v| v.as_u64()) {
+            settings.backup.keep_count = v as u32;
+        }
+        if let Some(v) = b.get("scheduledEnabled").and_then(|v| v.as_bool()) {
+            settings.backup.scheduled_enabled = v;
+        }
+        if let Some(v) = b.get("scheduledIntervalHours").and_then(|v| v.as_u64()) {
+            settings.backup.scheduled_interval_hours = v as u32;
+        }
+    }
+}
+
+#[cfg(test)]
+mod patch_tests {
+    use super::*;
+    use rime_core::types::{AppSettings, Theme};
+
+    fn json(value: serde_json::Value) -> serde_json::Value {
+        value
+    }
+
+    #[test]
+    fn enabled_schemas_is_applied() {
+        let mut settings = AppSettings::default();
+        apply_patch(
+            &mut settings,
+            &json(serde_json::json!({ "enabledSchemas": ["xhup", "double_pinyin_flypy"] })),
+        );
+        assert_eq!(
+            settings.enabled_schemas,
+            vec!["xhup", "double_pinyin_flypy"]
+        );
+    }
+
+    #[test]
+    fn empty_enabled_schemas_means_show_all() {
+        let mut settings = AppSettings {
+            enabled_schemas: vec!["xhup".to_owned()],
+            ..Default::default()
+        };
+        apply_patch(
+            &mut settings,
+            &json(serde_json::json!({ "enabledSchemas": [] })),
+        );
+        assert!(settings.enabled_schemas.is_empty(), "空数组应清空限制");
+    }
+
+    #[test]
+    fn missing_enabled_schemas_keeps_current_value() {
+        let mut settings = AppSettings {
+            enabled_schemas: vec!["xhup".to_owned()],
+            ..Default::default()
+        };
+        apply_patch(&mut settings, &json(serde_json::json!({ "theme": "dark" })));
+        assert_eq!(
+            settings.enabled_schemas,
+            vec!["xhup"],
+            "只改主题时不能把方案范围重置掉"
+        );
+        assert_eq!(settings.theme, Theme::Dark);
+    }
+
+    #[test]
+    fn non_string_entries_are_ignored() {
+        let mut settings = AppSettings::default();
+        apply_patch(
+            &mut settings,
+            &json(serde_json::json!({ "enabledSchemas": ["xhup", 42, null] })),
+        );
+        assert_eq!(settings.enabled_schemas, vec!["xhup"]);
+    }
 }

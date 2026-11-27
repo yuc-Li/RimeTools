@@ -749,3 +749,9 @@
   font-size: 11.5px;
   color: var(--muted, #6b6b70);
 }
+
+.stg-enabled-aside {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
