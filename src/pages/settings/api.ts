@@ -57,6 +57,13 @@ export const settingsApi = {
   listSchemes: (userDir: string | null = null): Promise<SchemeInfo[]> =>
     backend<SchemeInfo[]>("env_list_schemes", { userDir }),
 
+  /**
+   * 完整方案清单（含被「启用的方案」隐藏的）。
+   * 该设置项本身需要看到全部方案，否则用户一旦勾选就再也无法取消。
+   */
+  listAllSchemes: (userDir: string | null = null): Promise<SchemeInfo[]> =>
+    backend<SchemeInfo[]>("env_list_schemes", { userDir, includeHidden: true }),
+
   /** §3.1 `env_set_user_dir`：手动指定用户目录（失败时返回 `AppError.hint`） */
   setUserDir: (path: string): Promise<UserDirResult> => setUserDirImpl(path),
 

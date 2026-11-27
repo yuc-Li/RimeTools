@@ -289,6 +289,8 @@ export interface AppSettings {
   backup: BackupSettings;
   theme: Theme;
   language: string;
+  /** 只展示这些方案；空数组 = 全部展示 */
+  enabledSchemas: string[];
 }
 
 // ───────────────────────── 事件 ─────────────────────────
@@ -394,6 +396,8 @@ export interface LookupSchemeOption {
   name: string;
   isActive: boolean;
   isDoublePinyin: boolean;
+  /** 形态描述，如「码表 · xhup」 */
+  descriptor: string;
 }
 
 export interface LookupSourcesResult {
@@ -405,9 +409,19 @@ export interface LookupSourcesResult {
   symbolSources: string[];
   /** 解析失败的来源数量 */
   failed: number;
+}
+
+/** 反查索引状态：构建在后台进行，前端轮询 */
+export type LookupIndexState = "idle" | "building" | "ready" | "failed";
+
+export interface LookupIndexStatus {
+  schemaId: string;
+  state: LookupIndexState;
+  files: number;
+  entries: number;
+  failedFiles: number;
+  error: string | null;
   userDir: string;
-  /** 可切换的方案列表 */
-  schemes: LookupSchemeOption[];
 }
 
 /** 反查模式：按词查编码 / 按编码查词 */

@@ -554,6 +554,68 @@ export function SaveDeploySection({
   );
 }
 
+// ───────────────────────── 启用的方案（settings_update → enabledSchemas） ─────────────────────────
+
+export function EnabledSchemesSection({
+  allSchemes,
+  enabled,
+  onToggle,
+}: {
+  allSchemes: SchemeInfo[] | null;
+  enabled: string[];
+  onToggle: (schemaId: string, value: boolean) => void;
+}) {
+  const total = allSchemes?.length ?? 0;
+  // 空表示「不限制」，等价于全部启用
+  const effective = enabled.length === 0 ? total : enabled.length;
+  const activeId = allSchemes?.find((s) => s.isActive)?.schemaId ?? null;
+
+  return (
+    <Section
+      title="启用的方案"
+      description={
+        <>
+          只勾选你在用的方案，其它页面的选择框就只列这些，避免一次看到十来个方案。
+          留空表示全部显示。
+        </>
+      }
+      aside={<Badge tone="accent">{enabled.length === 0 ? "全部显示" : `已启用 ${enabled.length}`}</Badge>}
+    >
+      {allSchemes === null ? (
+        <p className="stg-footnote">正在读取方案列表…</p>
+      ) : total === 0 ? (
+        <p className="stg-footnote">还没有检测到方案，请先设置用户目录。</p>
+      ) : (
+        <ul className="stg-scheme-list">
+          {allSchemes.map((s) => {
+            const checked = enabled.length === 0 || enabled.includes(s.schemaId);
+            const isActive = s.schemaId === activeId;
+            return (
+              <li key={s.schemaId} className="stg-scheme-item">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => onToggle(s.schemaId, e.target.checked)}
+                  />
+                  <span className="stg-scheme-name">{s.name}</span>
+                  <code className="stg-scheme-id">{s.schemaId}</code>
+                </label>
+                {isActive ? <Badge tone="accent">当前</Badge> : null}
+                {s.isDoublePinyin ? <Badge tone="muted">双拼</Badge> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <p className="stg-footnote">
+        当前生效 {effective} / {total} 个方案。当前正在使用的方案始终可见，不会被隐藏。
+      </p>
+    </Section>
+  );
+}
+
 // ───────────────────────── 备份策略（settings_update → backup.*） ─────────────────────────
 
 export function BackupSection({

@@ -73,3 +73,24 @@ impl LookupCache {
 }
 
 pub type SharedLookupCache = Arc<LookupCache>;
+
+/// 缓存槽位：区分「正在建」「已就绪」「失败」三种状态。
+///
+/// 反查页打开时**不能阻塞**在解析词表上（小鹤音形有 16 万条、耗时约 1 秒），
+/// 所以构建放到后台线程，前端轮询状态；就绪后再取来源与查询。
+#[derive(Clone)]
+pub enum CacheSlot {
+    Building,
+    Ready(SharedLookupCache),
+    Failed(String),
+}
+
+impl CacheSlot {
+    pub fn state_name(&self) -> &'static str {
+        match self {
+            CacheSlot::Building => "building",
+            CacheSlot::Ready(_) => "ready",
+            CacheSlot::Failed(_) => "failed",
+        }
+    }
+}

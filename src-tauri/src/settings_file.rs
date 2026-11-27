@@ -64,6 +64,24 @@ mod tests {
     use super::*;
     use rime_core::types::{BackupSettings, Theme};
 
+    /// 旧版设置文件没有 `enabledSchemas` 字段，必须能正常加载（等价于「全部显示」）。
+    #[test]
+    fn missing_enabled_schemas_defaults_to_empty() {
+        let mut value = serde_json::to_value(rime_core::types::AppSettings::default()).unwrap();
+        let object = value.as_object_mut().expect("设置应序列化为对象");
+        // 字段名按 camelCase 序列化
+        let removed = object
+            .remove("enabledSchemas")
+            .or_else(|| object.remove("enabled_schemas"));
+        assert!(removed.is_some(), "默认设置里应有该字段");
+
+        let back: rime_core::types::AppSettings = serde_json::from_value(value).unwrap();
+        assert!(
+            back.enabled_schemas.is_empty(),
+            "缺失字段应回落到空数组（= 不限制，全部显示）"
+        );
+    }
+
     #[test]
     fn roundtrip_settings() {
         let dir = tempfile::tempdir().unwrap();
@@ -83,6 +101,7 @@ mod tests {
             },
             theme: Theme::Dark,
             language: "zh-CN".to_owned(),
+            enabled_schemas: vec!["xhup".to_owned(), "double_pinyin_flypy".to_owned()],
         };
 
         write_atomic(&path, &settings).expect("写入失败");

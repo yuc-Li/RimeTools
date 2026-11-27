@@ -572,6 +572,9 @@ pub struct AppSettings {
     pub backup: BackupSettings,
     pub theme: Theme,
     pub language: String,
+    /// 只展示这些方案；空 = 全部展示。用于屏蔽用不到的方案，避免各处选择框冗长。
+    #[serde(default)]
+    pub enabled_schemas: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -584,6 +587,7 @@ impl Default for AppSettings {
             backup: BackupSettings::default(),
             theme: Theme::System,
             language: "zh-CN".to_owned(),
+            enabled_schemas: Vec::new(),
         }
     }
 }

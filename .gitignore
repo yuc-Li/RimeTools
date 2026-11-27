@@ -29,3 +29,6 @@ docs/screenshots/*.png
 .ci.log
 .cihome/
 .sess.jsonl
+
+# 本地验证截图
+.verify-*.png

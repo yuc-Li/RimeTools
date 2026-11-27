@@ -32,7 +32,7 @@ pub struct AppState {
     /// 部署状态观察者（由 setup 注入，负责向 WebView emit `deploy://state`）
     deploy_observer: Mutex<Option<Arc<dyn Fn(&rime_core::types::DeployState) + Send + Sync>>>,
     /// 反查缓存：按方案 id 各存一份（首次使用时惰性构建）
-    lookup: Mutex<std::collections::HashMap<String, crate::lookup_cache::SharedLookupCache>>,
+    lookup: Mutex<std::collections::HashMap<String, crate::lookup_cache::CacheSlot>>,
 }
 
 impl Default for AppState {
@@ -114,9 +114,19 @@ impl AppState {
         }
     }
 
-    /// 全部已知方案（供反查页选择输入法）。
+    /// 全部已知方案（不按设置过滤；给「启用哪些方案」的选择界面用）。
     pub fn schemes(&self) -> Vec<SchemeInfo> {
         self.lock().schemes.clone()
+    }
+
+    /// 按设置过滤后的方案列表（各页面的选择框都用这个）。
+    pub fn visible_schemes(&self) -> Vec<SchemeInfo> {
+        let inner = self.lock();
+        filter_visible_schemes(
+            &inner.schemes,
+            &inner.settings.enabled_schemas,
+            inner.active_schema.as_deref(),
+        )
     }
 
     pub fn scheme(&self, schema_id: &str) -> Option<SchemeInfo> {
@@ -283,29 +293,109 @@ impl AppState {
 }
 
 impl AppState {
-    /// 取指定方案的反查缓存（未构建时为 None）。
-    pub fn lookup_cache(&self, key: &str) -> Option<crate::lookup_cache::SharedLookupCache> {
+    /// 取指定方案的缓存槽位。
+    pub fn lookup_slot(&self, key: &str) -> Option<crate::lookup_cache::CacheSlot> {
         self.lookup
             .lock()
             .ok()
             .and_then(|guard| guard.get(key).cloned())
     }
 
-    /// 写入指定方案的反查缓存。
-    pub fn set_lookup_cache(
-        &self,
-        key: impl Into<String>,
-        cache: crate::lookup_cache::SharedLookupCache,
-    ) {
+    /// 写入缓存槽位（构建中 / 就绪 / 失败）。
+    pub fn set_lookup_slot(&self, key: impl Into<String>, slot: crate::lookup_cache::CacheSlot) {
         if let Ok(mut guard) = self.lookup.lock() {
-            guard.insert(key.into(), cache);
+            guard.insert(key.into(), slot);
         }
     }
 
-    /// 清空全部反查缓存（方案变更或用户手动重建时）。
+    /// 取已就绪的缓存（未构建或构建中返回 None）。
+    pub fn ready_lookup_cache(&self, key: &str) -> Option<crate::lookup_cache::SharedLookupCache> {
+        match self.lookup_slot(key) {
+            Some(crate::lookup_cache::CacheSlot::Ready(cache)) => Some(cache),
+            _ => None,
+        }
+    }
+
+    /// 清空全部反查缓存（手动重建时用）。
     pub fn clear_lookup_cache(&self) {
         if let Ok(mut guard) = self.lookup.lock() {
             guard.clear();
         }
+    }
+}
+
+/// 按「启用的方案」过滤。
+///
+/// 规则：
+/// - `enabled` 为空 = 不限制，全部返回；
+/// - 当前激活方案永远保留，否则用户可能把自己正在用的方案藏起来、界面变空。
+pub fn filter_visible_schemes(
+    schemes: &[SchemeInfo],
+    enabled: &[String],
+    active: Option<&str>,
+) -> Vec<SchemeInfo> {
+    schemes
+        .iter()
+        .filter(|s| {
+            enabled.is_empty()
+                || enabled.iter().any(|id| id == &s.schema_id)
+                || Some(s.schema_id.as_str()) == active
+        })
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+    use rime_core::types::TranslatorKind;
+
+    fn scheme(id: &str) -> SchemeInfo {
+        SchemeInfo {
+            schema_id: id.to_owned(),
+            name: id.to_owned(),
+            version: None,
+            is_active: false,
+            is_current: false,
+            translator_kind: TranslatorKind::Table,
+            alphabet: String::new(),
+            max_code_length: None,
+            managed_files: Vec::new(),
+            is_double_pinyin: false,
+            algebra: None,
+        }
+    }
+
+    #[test]
+    fn empty_enabled_keeps_everything() {
+        let schemes = vec![scheme("a"), scheme("b"), scheme("c")];
+        let visible = filter_visible_schemes(&schemes, &[], None);
+        assert_eq!(visible.len(), 3, "留空应全部显示");
+    }
+
+    #[test]
+    fn enabled_filters_to_selected() {
+        let schemes = vec![scheme("a"), scheme("b"), scheme("c")];
+        let enabled = vec!["a".to_owned(), "c".to_owned()];
+        let visible = filter_visible_schemes(&schemes, &enabled, None);
+        let ids: Vec<&str> = visible.iter().map(|s| s.schema_id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "c"]);
+    }
+
+    #[test]
+    fn active_scheme_is_never_hidden() {
+        let schemes = vec![scheme("a"), scheme("b")];
+        // 只勾了 a，但当前用的是 b
+        let enabled = vec!["a".to_owned()];
+        let visible = filter_visible_schemes(&schemes, &enabled, Some("b"));
+        let ids: Vec<&str> = visible.iter().map(|s| s.schema_id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "b"], "激活方案要保留，否则界面会变空");
+    }
+
+    #[test]
+    fn enabled_with_unknown_id_does_not_panic() {
+        let schemes = vec![scheme("a")];
+        let enabled = vec!["ghost".to_owned()];
+        assert!(filter_visible_schemes(&schemes, &enabled, None).is_empty());
     }
 }

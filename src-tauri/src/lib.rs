@@ -173,6 +173,9 @@ pub fn run() {
             commands::transfer::pick_import_file,
             commands::transfer::pick_export_path,
             // 只读反查（M2）
+            commands::lookup::lookup_schemes,
+            commands::lookup::lookup_index_status,
+            commands::lookup::lookup_build_index,
             commands::lookup::lookup_sources,
             commands::lookup::lookup_query,
             commands::lookup::lookup_rebuild,

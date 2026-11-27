@@ -70,9 +70,7 @@ pub fn detect_frontends() -> Vec<FrontendInfo> {
                     // 这里如实报告「不支持」，避免界面显示可用但点了没反应。
                     supported: false,
                     method: "weasel-deployer".to_owned(),
-                    note: Some(
-                        "Windows 部署尚未实现；暂请在托盘图标右键「重新部署」".to_owned(),
-                    ),
+                    note: Some("Windows 部署尚未实现；暂请在托盘图标右键「重新部署」".to_owned()),
                 },
             });
         }

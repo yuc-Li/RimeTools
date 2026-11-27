@@ -1138,10 +1138,16 @@ const DEFAULT_MOCK_SETTINGS: AppSettings = {
     scheduledIntervalHours: 24,
   },
   theme: "system" as Theme,
+  enabledSchemas: ["xhup", "double_pinyin_flypy"],
   language: "zh-CN",
 };
 
-export let mockSettings: AppSettings = { ...DEFAULT_MOCK_SETTINGS };
+/** 深一点拷贝，避免改嵌套字段串到默认值 */
+function cloneSettings(base: AppSettings): AppSettings {
+  return { ...base, backup: { ...base.backup }, enabledSchemas: [...base.enabledSchemas] };
+}
+
+export let mockSettings: AppSettings = cloneSettings(DEFAULT_MOCK_SETTINGS);
 
 
 // ───────────────────────── M2：导入导出（mock 实现） ─────────────────────────
@@ -1721,7 +1727,7 @@ export async function mockInvoke<T>(
       } as T;
 
     case "settings_reset":
-      mockSettings = { ...DEFAULT_MOCK_SETTINGS };
+      mockSettings = cloneSettings(DEFAULT_MOCK_SETTINGS);
       return { ...mockSettings } as T;
 
     // ── M2：导入导出 ──
@@ -1826,6 +1832,38 @@ export async function mockInvoke<T>(
     }
 
     // ── M2：只读反查 ──
+    case "lookup_schemes": {
+      const enabled = mockSettings.enabledSchemas ?? [];
+      const visible = schemes_meta.filter(
+        (m) => enabled.length === 0 || enabled.includes(m.schemaId) || m.isActive,
+      );
+      return visible.map((m) => ({
+        schemaId: m.schemaId,
+        name: m.name,
+        isActive: Boolean(m.isActive),
+        isDoublePinyin: Boolean(m.isDoublePinyin),
+        descriptor: `${m.isDoublePinyin ? "双拼" : "码表"} · ${m.schemaId}`,
+      })) as T;
+    }
+
+    case "lookup_index_status":
+    case "lookup_build_index":
+    case "lookup_rebuild": {
+      const wanted = (args.schemaId as string | null | undefined) ?? null;
+      const picked = wanted && wanted !== "*"
+        ? [...files.values()].filter((f) => f.schemeId === wanted)
+        : [...files.values()];
+      return {
+        schemaId: wanted && wanted !== "*" ? wanted : "*",
+        state: "ready",
+        files: picked.length,
+        entries: picked.reduce((n, f) => n + f.entries.length, 0),
+        failedFiles: 0,
+        error: null,
+        userDir: RIME_DIR,
+      } as T;
+    }
+
     case "lookup_sources": {
       const wanted = (args.schemaId as string | null | undefined) ?? null;
       const picked = wanted && wanted !== "*"
@@ -1840,15 +1878,6 @@ export async function mockInvoke<T>(
         entryCount: f.entries.length,
         error: null,
       }));
-      const schemes = [...new Set([...files.values()].map((f) => f.schemeId))].map((id) => {
-        const meta = schemes_meta.find((s) => s.schemaId === id);
-        return {
-          schemaId: id,
-          name: meta?.name ?? id,
-          isActive: Boolean(meta?.isActive),
-          isDoublePinyin: Boolean(meta?.isDoublePinyin),
-        };
-      });
       return {
         schemaId: wanted && wanted !== "*" ? wanted : "*",
         schemaName:
@@ -1858,8 +1887,6 @@ export async function mockInvoke<T>(
         sources,
         symbolSources: ["预设符号表", "用户 symbols.yaml", "方案 xhup"],
         failed: 0,
-        userDir: RIME_DIR,
-        schemes,
       } as T;
     }
 
@@ -1908,9 +1935,6 @@ export async function mockInvoke<T>(
         scannedSources: allFiles.length,
       } as T;
     }
-
-    case "lookup_rebuild":
-      return files.size as T;
 
     case "symbol_query": {
       const kw = String(args.keyword ?? "").trim();

@@ -388,10 +388,23 @@ enum Theme { System, Light, Dark }
 
 | 命令 | 入参 | 出参 |
 | --- | --- | --- |
-| `lookup_sources` | `{ schemaId? }` | `LookupSourcesResult` |
-| `lookup_query` | `LookupQuery{ mode, keyword, exact, sourceIds, limit }` + `{ schemaId? }` | `LookupResult` |
-| `lookup_rebuild` | `{ schemaId? }` | `number`（重建的索引文件数） |
-| `symbol_query` | `{ keyword, limit?, schemaId? }` | `SymbolHit[]` |
+| `lookup_schemes` | — | `LookupSchemeOption[]`（已按设置过滤） |
+| `lookup_index_status` | `{ schemaId? }` | `LookupIndexStatus`（只读状态，不触发构建） |
+| `lookup_build_index` | `{ schemaId? }` | `LookupIndexStatus`（启动后台构建，幂等） |
+| `lookup_sources` | `{ schemaId? }` | `LookupSourcesResult`（需索引就绪） |
+| `lookup_query` | `LookupQuery{ mode, keyword, exact, sourceIds, limit }` + `{ schemaId? }` | `LookupResult`（需索引就绪） |
+| `lookup_rebuild` | `{ schemaId? }` | `LookupIndexStatus` |
+| `symbol_query` | `{ keyword, limit?, schemaId? }` | `SymbolHit[]`（需索引就绪） |
+
+**加载是异步两段式的**（避免打开页面卡住）：
+
+1. `lookup_schemes` 很轻，立即返回；
+2. `lookup_build_index` 在后台线程建索引，立刻返回 `state: "building"`；
+   前端轮询 `lookup_index_status` 直到 `ready` / `failed`，再取 `lookup_sources` 并允许查询。
+
+`LookupIndexStatus.state` 取值：`idle`（未建）/ `building` / `ready` / `failed`，
+`ready` 时附带 `files`、`entries`、`failedFiles`。
+未就绪时调用 `lookup_sources` / `lookup_query` 返回 `NotFound` 错误（含「等待加载」提示）。
 
 约定：
 
@@ -400,7 +413,7 @@ enum Theme { System, Light, Dark }
   一个方案的词表 = 主词典 + 其 `import_tables` 递归展开 + 该方案的个人词条文件，
   因此小鹤音形拿到的是 `xhup_dicts/*`（含 `xhup.primary`、`xhup.ok` 等），
   小鹤双拼拿到的是主词典 + `custom_phrase_double.txt`，互不混入；
-- 每个方案一份缓存，首次查询时构建，`lookup_rebuild` 可强制重建；
+- 每个方案一份缓存；`lookup_rebuild` 清缓存后重新后台构建；
 - 系统预设目录不纳入（只读用户目录），避免几十 MB 常驻内存；
 - `import_tables` 的名字常带子目录与点号（`xhup_dicts/xhup.user.top`），
   解析时是**追加** `.dict.yaml` 而不是替换扩展名；
@@ -550,3 +563,4 @@ deploy_start(Manual)  ──┘    当前轮结束后补跑一次（不排队 N 
 | v1.1 | 2026-11-26 | 兼容性增量：`DeployResult.finished_at`（部署历史需要显示完成时刻，否则只能从日志文件名反推）；`deploy_open_log` 后端已实现 |
 | v1.2 | 2026-11-27 | M2 新增两域：§3.8 导入导出（`dict_export` / `dict_import_preview` / `dict_import_apply` / 两个文件对话框）、§3.9 只读反查（`lookup_sources` / `lookup_query` / `lookup_rebuild` / `symbol_query`）。均为新增，不改动 v1 已有命令 |
 | v1.3 | 2026-11-27 | M2 设置增强：§3.10 方案配置（`scheme_config_get` / `scheme_config_update`），覆盖快速上屏、最大码长与词表挂载 |
+| v1.4 | 2026-11-27 | §3.9 反查改为异步两段式（新增 `lookup_schemes` / `lookup_index_status` / `lookup_build_index`，`lookup_sources` 去掉 `schemes`/`userDir`）；`env_list_schemes` 增加 `includeHidden`；`settings.enabledSchemas` 控制各页面的方案范围 |

@@ -53,6 +53,7 @@ pub fn env_detect(state: State<'_, AppState>) -> Result<EnvDetectResult, AppErro
 #[tauri::command]
 pub fn env_list_schemes(
     user_dir: Option<String>,
+    include_hidden: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<Vec<SchemeInfo>, AppError> {
     let dir = match user_dir {
@@ -92,7 +93,14 @@ pub fn env_list_schemes(
     }
 
     state.register_schemes(&schemes);
-    Ok(schemes)
+
+    // 默认只返回「设置里勾选的方案」，让各页面的选择框保持精简；
+    // 设置页需要完整清单时传 include_hidden = true。
+    if include_hidden.unwrap_or(false) {
+        return Ok(schemes);
+    }
+    let visible = state.visible_schemes();
+    Ok(if visible.is_empty() { schemes } else { visible })
 }
 
 /// 手动指定用户目录（FR-1.4）。

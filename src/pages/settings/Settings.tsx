@@ -23,6 +23,7 @@ import { isMockMode, settingsApi, type EnvDetectResult } from "./api";
 import {
   AppearanceSection,
   BackupSection,
+  EnabledSchemesSection,
   EnvironmentSection,
   ResetSection,
   SaveDeploySection,
@@ -37,11 +38,14 @@ interface SettingsDraft {
   autoDeployAfterSave: boolean;
   backup: BackupSettings;
   theme: Theme;
+  /** 勾选的方案（顺序即展示顺序的上游） */
+  enabledSchemas: string[];
 }
 
 const DIRTY_LABEL: Record<string, string> = {
   autoDeployAfterSave: "保存后自动部署",
   theme: "主题",
+  enabledSchemas: "启用的方案",
   backup: "备份策略",
 };
 
@@ -50,6 +54,7 @@ function draftFromSettings(settings: AppSettings): SettingsDraft {
     autoDeployAfterSave: settings.autoDeployAfterSave,
     backup: { ...settings.backup },
     theme: settings.theme,
+    enabledSchemas: [...(settings.enabledSchemas ?? [])],
   };
 }
 
@@ -71,6 +76,13 @@ function buildPatch(settings: AppSettings, draft: SettingsDraft): Partial<AppSet
   }
   if (draft.theme !== settings.theme) {
     patch.theme = draft.theme;
+  }
+  const enabledNow = settings.enabledSchemas ?? [];
+  if (
+    draft.enabledSchemas.length !== enabledNow.length ||
+    draft.enabledSchemas.some((id, i) => id !== enabledNow[i])
+  ) {
+    patch.enabledSchemas = [...draft.enabledSchemas];
   }
   if (!sameBackup(draft.backup, settings.backup)) {
     // 传完整 backup：真实后端按子字段合并，mock 是整对象替换，完整对象两边都安全
@@ -97,6 +109,9 @@ export default function Settings() {
   const [schemesError, setSchemesError] = useState<AppError | null>(null);
 
   // ── 设置（settings_get / settings_update） ──
+  /** 完整方案清单（含被隐藏的）：本设置项自己需要看到全部 */
+  const [allSchemes, setAllSchemes] = useState<SchemeInfo[] | null>(null);
+
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
   // 每次采用后端返回的完整设置时自增：让带本地输入缓冲的子组件（如保留份数）重新同步
@@ -199,6 +214,21 @@ export default function Settings() {
 
   // ───────────────────────── 草稿与保存 ─────────────────────────
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await settingsApi.listAllSchemes();
+        if (!cancelled) setAllSchemes(list);
+      } catch {
+        if (!cancelled) setAllSchemes([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [schemes]);
+
   const dirtyFields = useMemo(() => {
     if (!settings || !draft) return [] as string[];
     const fields: string[] = [];
@@ -206,6 +236,13 @@ export default function Settings() {
       fields.push("autoDeployAfterSave");
     }
     if (draft.theme !== settings.theme) fields.push("theme");
+    const enabledNow = settings.enabledSchemas ?? [];
+    if (
+      draft.enabledSchemas.length !== enabledNow.length ||
+      draft.enabledSchemas.some((id, i) => id !== enabledNow[i])
+    ) {
+      fields.push("enabledSchemas");
+    }
     if (!sameBackup(draft.backup, settings.backup)) fields.push("backup");
     return fields;
   }, [settings, draft]);
@@ -214,6 +251,20 @@ export default function Settings() {
 
   const setAutoDeploy = useCallback((value: boolean) => {
     setDraft((previous) => (previous ? { ...previous, autoDeployAfterSave: value } : previous));
+    setSaveError(null);
+  }, []);
+
+  const toggleSchema = useCallback((schemaId: string, enabled: boolean) => {
+    setDraft((previous) => {
+      if (!previous) return previous;
+      const list = previous.enabledSchemas;
+      return {
+        ...previous,
+        enabledSchemas: enabled
+          ? [...list, schemaId]
+          : list.filter((id) => id !== schemaId),
+      };
+    });
     setSaveError(null);
   }, []);
 
@@ -436,6 +487,12 @@ export default function Settings() {
       {settings && draft ? (
         <>
           {/* 4. 保存与部署 */}
+          <EnabledSchemesSection
+            allSchemes={allSchemes}
+            enabled={draft.enabledSchemas}
+            onToggle={toggleSchema}
+          />
+
           <SaveDeploySection autoDeploy={draft.autoDeployAfterSave} onToggle={setAutoDeploy} env={env} />
 
           {/* 5. 备份策略 */}
