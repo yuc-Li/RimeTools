@@ -586,20 +586,20 @@ export function EnabledSchemesSection({
       ) : total === 0 ? (
         <p className="stg-footnote">还没有检测到方案，请先设置用户目录。</p>
       ) : (
-        <ul className="stg-scheme-list">
+        <ul className="stg-enabled-list">
           {allSchemes.map((s) => {
             const checked = enabled.length === 0 || enabled.includes(s.schemaId);
             const isActive = s.schemaId === activeId;
             return (
-              <li key={s.schemaId} className="stg-scheme-item">
+              <li key={s.schemaId} className="stg-enabled-item">
                 <label>
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={(e) => onToggle(s.schemaId, e.target.checked)}
                   />
-                  <span className="stg-scheme-name">{s.name}</span>
-                  <code className="stg-scheme-id">{s.schemaId}</code>
+                  <span className="stg-enabled-name">{s.name}</span>
+                  <code className="stg-enabled-id">{s.schemaId}</code>
                 </label>
                 {isActive ? <Badge tone="accent">当前</Badge> : null}
                 {s.isDoublePinyin ? <Badge tone="muted">双拼</Badge> : null}
