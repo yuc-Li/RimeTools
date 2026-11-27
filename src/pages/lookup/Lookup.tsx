@@ -20,6 +20,7 @@ import type {
   SymbolHit,
 } from "../../ipc/types";
 import { describeSources, lookupApi } from "./api";
+import { rememberScheme, resolveInitialScheme } from "../../lib/schemePrefs";
 import "./lookup.css";
 
 type View = "dict" | "symbol";
@@ -110,9 +111,9 @@ export default function Lookup() {
         const list = await lookupApi.schemes();
         if (cancelled) return;
         setSchemes(list);
-        // 默认选激活方案，否则第一个
-        const preferred =
-          list.find((s) => s.isActive)?.schemaId ?? list[0]?.schemaId ?? null;
+        // 上次用过的 → 设置里的默认方案 → Rime 当前方案 → 第一个
+        const preferred = await resolveInitialScheme(list);
+        if (cancelled) return;
         setSchemaId(preferred);
       } catch (e) {
         if (!cancelled) setError(toAppError(e).message);
@@ -232,7 +233,10 @@ export default function Lookup() {
           className="lk-select"
           value={schemaId ?? ""}
           disabled={building}
-          onChange={(e) => setSchemaId(e.target.value)}
+          onChange={(e) => {
+            setSchemaId(e.target.value);
+            rememberScheme(e.target.value);
+          }}
         >
           {schemes.map((s) => (
             <option key={s.schemaId} value={s.schemaId}>

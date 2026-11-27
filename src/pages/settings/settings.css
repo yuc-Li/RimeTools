@@ -755,3 +755,23 @@
   align-items: center;
   gap: 8px;
 }
+
+.stg-enabled-default {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--muted, #6b6b70);
+  cursor: pointer;
+}
+
+.stg-linkbtn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent, #2f6f4f);
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -575,6 +575,9 @@ pub struct AppSettings {
     /// 只展示这些方案；空 = 全部展示。用于屏蔽用不到的方案，避免各处选择框冗长。
     #[serde(default)]
     pub enabled_schemas: Vec<String>,
+    /// 默认方案（各页面首次打开时优先选它）；`None` 表示跟随 Rime 当前方案。
+    #[serde(default)]
+    pub preferred_schema: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -588,6 +591,7 @@ impl Default for AppSettings {
             theme: Theme::System,
             language: "zh-CN".to_owned(),
             enabled_schemas: Vec::new(),
+            preferred_schema: None,
         }
     }
 }

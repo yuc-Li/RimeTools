@@ -363,6 +363,12 @@ enum Theme { System, Light, Dark }
 
 ---
 
+`AppSettings` 里与方案选择相关的两个字段：
+
+- `enabledSchemas`：只展示这些方案（空数组 = 全部）；
+- `preferredSchema`：各页面首次打开时优先选中的方案（`null` = 跟随 Rime 当前方案）。
+  前端还会记住「上次用过」的方案，优先级高于本字段；在设置里点「设为默认」时会覆盖该记忆。
+
 ### 3.8 导入导出 `dict_export` / `dict_import_*`（M2）
 
 | 命令 | 入参 | 出参 |
@@ -563,4 +569,5 @@ deploy_start(Manual)  ──┘    当前轮结束后补跑一次（不排队 N 
 | v1.1 | 2026-11-26 | 兼容性增量：`DeployResult.finished_at`（部署历史需要显示完成时刻，否则只能从日志文件名反推）；`deploy_open_log` 后端已实现 |
 | v1.2 | 2026-11-27 | M2 新增两域：§3.8 导入导出（`dict_export` / `dict_import_preview` / `dict_import_apply` / 两个文件对话框）、§3.9 只读反查（`lookup_sources` / `lookup_query` / `lookup_rebuild` / `symbol_query`）。均为新增，不改动 v1 已有命令 |
 | v1.3 | 2026-11-27 | M2 设置增强：§3.10 方案配置（`scheme_config_get` / `scheme_config_update`），覆盖快速上屏、最大码长与词表挂载 |
+| v1.5 | 2026-11-27 | `settings.preferredSchema`（默认方案，`null` = 跟随 Rime 当前方案）；各页面选择方案时按「上次使用 → 默认方案 → Rime 当前 → 第一个」回落 |
 | v1.4 | 2026-11-27 | §3.9 反查改为异步两段式（新增 `lookup_schemes` / `lookup_index_status` / `lookup_build_index`，`lookup_sources` 去掉 `schemes`/`userDir`）；`env_list_schemes` 增加 `includeHidden`；`settings.enabledSchemas` 控制各页面的方案范围 |

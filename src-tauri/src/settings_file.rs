@@ -102,6 +102,7 @@ mod tests {
             theme: Theme::Dark,
             language: "zh-CN".to_owned(),
             enabled_schemas: vec!["xhup".to_owned(), "double_pinyin_flypy".to_owned()],
+            preferred_schema: Some("xhup".to_owned()),
         };
 
         write_atomic(&path, &settings).expect("写入失败");

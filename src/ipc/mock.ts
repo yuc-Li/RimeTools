@@ -1139,6 +1139,7 @@ const DEFAULT_MOCK_SETTINGS: AppSettings = {
   },
   theme: "system" as Theme,
   enabledSchemas: ["xhup", "double_pinyin_flypy"],
+  preferredSchema: null,
   language: "zh-CN",
 };
 

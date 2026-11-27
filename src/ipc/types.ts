@@ -291,6 +291,8 @@ export interface AppSettings {
   language: string;
   /** 只展示这些方案；空数组 = 全部展示 */
   enabledSchemas: string[];
+  /** 默认方案；null 表示跟随 Rime 当前方案 */
+  preferredSchema?: string | null;
 }
 
 // ───────────────────────── 事件 ─────────────────────────

@@ -100,6 +100,10 @@ pub(crate) fn apply_patch(settings: &mut rime_core::types::AppSettings, patch: &
     if let Some(v) = patch.get("language").and_then(|v| v.as_str()) {
         settings.language = v.to_owned();
     }
+    // 默认方案：`null` 表示跟随 Rime 当前方案
+    if let Some(v) = patch.get("preferredSchema") {
+        settings.preferred_schema = v.as_str().map(str::to_owned);
+    }
     // 「启用的方案」：空数组表示不限制（全部显示）
     if let Some(v) = patch.get("enabledSchemas") {
         if let Some(list) = v.as_array() {
@@ -176,6 +180,36 @@ mod patch_tests {
             "只改主题时不能把方案范围重置掉"
         );
         assert_eq!(settings.theme, Theme::Dark);
+    }
+
+    #[test]
+    fn preferred_schema_can_be_set_and_cleared() {
+        let mut settings = AppSettings::default();
+        apply_patch(
+            &mut settings,
+            &json(serde_json::json!({ "preferredSchema": "xhup" })),
+        );
+        assert_eq!(settings.preferred_schema.as_deref(), Some("xhup"));
+
+        // 传 null = 清掉默认，回到跟随 Rime 当前方案
+        apply_patch(
+            &mut settings,
+            &json(serde_json::json!({ "preferredSchema": null })),
+        );
+        assert_eq!(settings.preferred_schema, None);
+    }
+
+    #[test]
+    fn missing_preferred_schema_keeps_value() {
+        let mut settings = AppSettings {
+            preferred_schema: Some("xhup".to_owned()),
+            ..Default::default()
+        };
+        apply_patch(
+            &mut settings,
+            &json(serde_json::json!({ "theme": "light" })),
+        );
+        assert_eq!(settings.preferred_schema.as_deref(), Some("xhup"));
     }
 
     #[test]

@@ -42,6 +42,7 @@ import { EntryTable } from "./EntryTable";
 import { ExternalModifiedDialog } from "./ExternalModifiedDialog";
 import { TransferDialog } from "./TransferDialog";
 import { ipc, isMockMode } from "./api";
+import { rememberScheme, resolveInitialScheme } from "../../lib/schemePrefs";
 import {
   addDraftAdds,
   buildSaveRequest,
@@ -176,11 +177,10 @@ export default function Workbench() {
       const list = await ipc.listSchemes();
       setSchemes(list);
       setBootState("ready");
-      const preferred =
-        list.find((scheme) => scheme.isCurrent) ??
-        list.find((scheme) => scheme.isActive) ??
-        list[0] ??
-        null;
+      const preferredId = await resolveInitialScheme(list);
+      const preferred = preferredId
+        ? (list.find((scheme) => scheme.schemaId === preferredId) ?? null)
+        : null;
       if (!preferred) {
         setSchemeId(null);
         setFileId(null);
@@ -250,6 +250,7 @@ export default function Workbench() {
 
   // ── 选择切换（切换文件/方案会丢弃草稿，必须先确认） ──
   const applySelection = useCallback((nextSchemeId: string | null, nextFileId: FileId | null) => {
+    if (nextSchemeId) rememberScheme(nextSchemeId);
     setSchemeId(nextSchemeId);
     setFileId(nextFileId);
     setKeywordInput("");

@@ -21,6 +21,11 @@ import type { AppError, AppSettings, BackupSettings, SchemeInfo, Theme } from ".
 import { Badge, ErrorAlert, Spinner } from "../../components/Feedback";
 import { isMockMode, settingsApi, type EnvDetectResult } from "./api";
 import {
+  forgetScheme,
+  invalidatePreferredScheme,
+  rememberScheme,
+} from "../../lib/schemePrefs";
+import {
   AppearanceSection,
   BackupSection,
   EnabledSchemesSection,
@@ -40,12 +45,15 @@ interface SettingsDraft {
   theme: Theme;
   /** 勾选的方案（顺序即展示顺序的上游） */
   enabledSchemas: string[];
+  /** 默认方案；null = 跟随 Rime 当前方案 */
+  preferredSchema: string | null;
 }
 
 const DIRTY_LABEL: Record<string, string> = {
   autoDeployAfterSave: "保存后自动部署",
   theme: "主题",
   enabledSchemas: "启用的方案",
+  preferredSchema: "默认方案",
   backup: "备份策略",
 };
 
@@ -55,6 +63,7 @@ function draftFromSettings(settings: AppSettings): SettingsDraft {
     backup: { ...settings.backup },
     theme: settings.theme,
     enabledSchemas: [...(settings.enabledSchemas ?? [])],
+    preferredSchema: settings.preferredSchema ?? null,
   };
 }
 
@@ -83,6 +92,9 @@ function buildPatch(settings: AppSettings, draft: SettingsDraft): Partial<AppSet
     draft.enabledSchemas.some((id, i) => id !== enabledNow[i])
   ) {
     patch.enabledSchemas = [...draft.enabledSchemas];
+  }
+  if (draft.preferredSchema !== (settings.preferredSchema ?? null)) {
+    patch.preferredSchema = draft.preferredSchema;
   }
   if (!sameBackup(draft.backup, settings.backup)) {
     // 传完整 backup：真实后端按子字段合并，mock 是整对象替换，完整对象两边都安全
@@ -243,6 +255,9 @@ export default function Settings() {
     ) {
       fields.push("enabledSchemas");
     }
+    if (draft.preferredSchema !== (settings.preferredSchema ?? null)) {
+      fields.push("preferredSchema");
+    }
     if (!sameBackup(draft.backup, settings.backup)) fields.push("backup");
     return fields;
   }, [settings, draft]);
@@ -279,6 +294,25 @@ export default function Settings() {
     },
     [allSchemes],
   );
+
+  /**
+   * 设定默认方案。
+   *
+   * 同时覆盖本机「上次使用」记忆：否则用户设了默认、回到页面却还按旧记忆打开，
+   * 会以为设置没生效。设为 null 表示跟随 Rime 当前方案。
+   */
+  const setPreferredSchema = useCallback((schemaId: string | null) => {
+    setDraft((previous) =>
+      previous ? { ...previous, preferredSchema: schemaId } : previous,
+    );
+    if (schemaId) {
+      rememberScheme(schemaId);
+    } else {
+      forgetScheme();
+    }
+    invalidatePreferredScheme();
+    setSaveError(null);
+  }, []);
 
   /** 恢复为「全部显示」（空数组） */
   const resetSchemes = useCallback(() => {
@@ -515,8 +549,10 @@ export default function Settings() {
           <EnabledSchemesSection
             allSchemes={allSchemes}
             enabled={draft.enabledSchemas}
+            preferred={draft.preferredSchema}
             onToggle={toggleSchema}
             onResetAll={resetSchemes}
+            onSetPreferred={setPreferredSchema}
           />
 
           <SaveDeploySection autoDeploy={draft.autoDeployAfterSave} onToggle={setAutoDeploy} env={env} />

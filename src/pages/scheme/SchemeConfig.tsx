@@ -23,6 +23,7 @@ import type {
   SchemeInfo,
 } from "../../ipc/types";
 import { Badge } from "../../components/Feedback";
+import { rememberScheme, resolveInitialScheme } from "../../lib/schemePrefs";
 import { schemeApi } from "./api";
 import "./scheme.css";
 
@@ -45,10 +46,10 @@ export default function SchemeConfig() {
     setNotice(null);
     setDraft({});
     try {
-      const [list, snap] = await Promise.all([
-        schemeApi.listSchemes(),
-        schemeApi.getConfig(id),
-      ]);
+      const list = await schemeApi.listSchemes();
+      // 未指定方案时按统一策略挑一个，而不是让后端固定用「当前激活方案」
+      const resolved = id ?? (await resolveInitialScheme(list));
+      const snap = await schemeApi.getConfig(resolved);
       setSchemes(list);
       setSnapshot(snap);
       setMounts(Object.fromEntries(snap.mounts.map((m) => [m.name, m.enabled])));
@@ -188,6 +189,7 @@ export default function SchemeConfig() {
           disabled={loading || saving}
           onChange={(e) => {
             setSchemaId(e.target.value);
+            rememberScheme(e.target.value);
             void load(e.target.value);
           }}
         >

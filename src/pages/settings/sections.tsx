@@ -559,13 +559,17 @@ export function SaveDeploySection({
 export function EnabledSchemesSection({
   allSchemes,
   enabled,
+  preferred,
   onToggle,
   onResetAll,
+  onSetPreferred,
 }: {
   allSchemes: SchemeInfo[] | null;
   enabled: string[];
+  preferred: string | null;
   onToggle: (schemaId: string, value: boolean) => void;
   onResetAll: () => void;
+  onSetPreferred: (schemaId: string | null) => void;
 }) {
   const total = allSchemes?.length ?? 0;
   // 空表示「不限制」，等价于全部启用
@@ -622,13 +626,42 @@ export function EnabledSchemesSection({
                   <span className="stg-enabled-name">{s.name}</span>
                   <code className="stg-enabled-id">{s.schemaId}</code>
                 </label>
-                {isActive ? <Badge tone="accent">当前</Badge> : null}
+                {isActive ? <Badge tone="accent">Rime 当前</Badge> : null}
                 {s.isDoublePinyin ? <Badge tone="muted">双拼</Badge> : null}
+                <label className="stg-enabled-default" title="打开各页面时默认选中这个方案">
+                  <input
+                    type="radio"
+                    name="preferred-scheme"
+                    checked={preferred === s.schemaId}
+                    onChange={() => onSetPreferred(s.schemaId)}
+                  />
+                  默认
+                </label>
               </li>
             );
           })}
         </ul>
       )}
+
+      <p className="stg-footnote">
+        {preferred ? (
+          <>
+            默认方案：<strong>{allSchemes?.find((s) => s.schemaId === preferred)?.name ?? preferred}</strong>
+            。{" "}
+            <button
+              type="button"
+              className="stg-linkbtn"
+              onClick={() => onSetPreferred(null)}
+            >
+              改为跟随 Rime 当前方案
+            </button>
+          </>
+        ) : (
+          <>
+            未设默认方案：各页面会依次使用「上次用过的 → Rime 当前方案」。
+          </>
+        )}
+      </p>
 
       <p className="stg-footnote">
         当前生效 {effective} / {total} 个方案。当前正在使用的方案始终可见，不会被隐藏。
