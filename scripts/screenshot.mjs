@@ -30,6 +30,47 @@ const TABS = [
     afterActionWait: 2400,
   },
   { id: "backup", file: "backup", wait: 900 },
+  // 输入法配置：切到音形（已实测、无「尚未实测」提示），铺开前两组
+  {
+    id: "scheme",
+    file: "scheme",
+    wait: 1400,
+    action: `(async () => {
+      const sel = document.querySelector('.sc-scope select');
+      if (sel) {
+        sel.value = 'xhup';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      await new Promise(r => setTimeout(r, 900));
+      return true;
+    })()`,
+    afterActionWait: 500,
+  },
+  {
+    // 反查：切到音形（词条多），查「你好」展示结果表
+    id: "lookup",
+    file: "lookup",
+    wait: 1600,
+    action: `(async () => {
+      const sel = document.querySelector('.lk-scope select');
+      if (sel) {
+        sel.value = 'xhup';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      await new Promise(r => setTimeout(r, 700));
+      const input = document.querySelector('.lk-input');
+      if (input) {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '你好');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await new Promise(r => setTimeout(r, 200));
+      const btn = [...document.querySelectorAll('.lk-toolbar button')].find(b => b.textContent.includes('查询'));
+      btn?.click();
+      return true;
+    })()`,
+    afterActionWait: 900,
+  },
 ];
 
 const HIDE_MOCK_UX = `(() => {
