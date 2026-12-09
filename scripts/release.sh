@@ -138,5 +138,10 @@ fi
 git push origin main
 git push origin "$TAG"
 
+# 确认标签真的上去了：只推 main 不会带上标签，而 Release 需要 checkout 这个 tag
+if ! git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
+  fail "标签 $TAG 未出现在远端，Release 会失败。请手动执行：git push origin $TAG"
+fi
+
 say "完成：$TAG 已推送，GitHub Actions 将构建并创建 Release"
 echo "  查看进度：https://github.com/yuc-Li/RimeTools/actions"

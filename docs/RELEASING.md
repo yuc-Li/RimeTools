@@ -51,7 +51,18 @@
 5. 从 `CHANGELOG.md` 提取本版说明作为发布正文
 6. 创建 GitHub Release 并附上产物
 
-也可以在 GitHub 页面手动触发（Actions → Release → Run workflow），填入已存在的 tag。
+也可以在 GitHub 页面手动触发（Actions → Release → Run workflow），填入**已存在且已推送**的 tag。
+
+> **标签必须单独推送**。`git push origin main` 不会带上标签，
+> 而 Release 工作流需要 checkout 那个 tag——标签不在远端时，
+> 手动触发会在第一步（检出代码）失败。正确做法：
+>
+> ```bash
+> git push origin main
+> git push origin v0.2.0     # 推送标签本身就会触发 Release，无需再手动触发
+> ```
+>
+> `scripts/release.sh` 在推送后会自行确认标签已在远端。
 
 带后缀的 tag（如 `v0.2.0-beta.1`）会自动标记为 **Pre-release**；常规版本号（如 `v0.1.0`）为正式 Release。
 

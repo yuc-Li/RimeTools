@@ -32,9 +32,23 @@ jobs:
     name: 构建并发布
     runs-on: ubuntu-24.04
     steps:
+      # 不在这里直接 checkout tag：tag 没推上去时 checkout 会给出难懂的
+      # "couldn't find remote ref"，把排查方向都带偏（v0.2.0 就踩过）。
+      # 先检出触发时所在的提交，再用单独的步骤校验、并 checkout 目标 tag。
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: 校验 tag 存在并检出
+        run: |
+          git fetch --tags --force origin
+          if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::远端不存在 tag $TAG。请先推送标签：git push origin $TAG"
+            echo "（只推 main 不会带上标签；推送标签本身就会触发本工作流。）"
+            exit 1
+          fi
+          git checkout --force "refs/tags/$TAG"
+          echo "已检出 $TAG：$(git rev-parse --short HEAD)"
 
       - name: 安装系统依赖
         run: |
