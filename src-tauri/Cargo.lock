@@ -3105,7 +3105,7 @@ dependencies = [
 
 [[package]]
 name = "rime-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pretty_assertions",
  "serde",
@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "rime-deploy"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rime-core",
  "tempfile",
@@ -3128,7 +3128,7 @@ dependencies = [
 
 [[package]]
 name = "rime-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libloading 0.8.9",
  "rime-core",
@@ -3140,7 +3140,7 @@ dependencies = [
 
 [[package]]
 name = "rime-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rime-core",
  "serde",
@@ -3152,7 +3152,7 @@ dependencies = [
 
 [[package]]
 name = "rime-safety"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "rime-core",
@@ -3162,7 +3162,7 @@ dependencies = [
 
 [[package]]
 name = "rime-suggest"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "regex",
  "rime-core",
@@ -3172,7 +3172,7 @@ dependencies = [
 
 [[package]]
 name = "rimetools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "log",
  "rime-core",
